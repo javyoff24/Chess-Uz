@@ -1,6 +1,7 @@
 from pathlib import Path
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import inspect, text
 from app.config import settings
 
 database_url = settings.database_url
@@ -24,3 +25,6 @@ async def init_db():
     from app import models
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        columns = await conn.run_sync(lambda sync_conn: [col['name'] for col in inspect(sync_conn).get_columns('games')])
+        if 'level' not in columns:
+            await conn.execute(text('ALTER TABLE games ADD COLUMN level INTEGER NOT NULL DEFAULT 4'))
