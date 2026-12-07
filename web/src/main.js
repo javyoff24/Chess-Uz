@@ -84,7 +84,7 @@ async function daily(){
  tg&&tg.MainButton&&tg.MainButton.hide();
  shell("Kunlik masala",'<section class="daily-hero"><span class="eyebrow">BUGUNGI TAKTIKA</span><div class="daily-symbol">✦</div><h1>Kunlik masala</h1><p>Oq donalar bilan bir yurishda mot toping.</p><div class="streak">♟ <b>Mate in 1</b><small>Bugungi vazifa</small></div></section><section class="panel"><div id="puzzle-status" class="game-hint">Masala yuklanmoqda…</div><div class="board-frame"><div id="puzzle-board"></div></div><p id="puzzle-hint" class="footnote"></p><button id="puzzle-reset" class="soft-btn full-btn">Qayta boshlash</button></section>');
  try{
-  const p=await api("/puzzle");const board=new Chess(p.fen);const ground=Chessground($("#puzzle-board"),{fen:p.fen,orientation:"white",coordinates:true,movable:{free:false,color:"white",dests:new Map([["g6",["g7"]],["b6",["b7"]]])},animation:{enabled:true,duration:180}});
+  const p=await api("/puzzle");const board=new Chess(p.fen);const ground=Chessground($("#puzzle-board"),{fen:p.fen,orientation:"white",coordinates:true,movable:{free:false,color:"white",dests:new Map([[p.solution_uci.slice(0,2),[p.solution_uci.slice(2,4)]])},animation:{enabled:true,duration:180}});
   const done=localStorage.getItem("puzzle:"+p.id)==="1";
   if(done){$("#puzzle-status").textContent="Bugungi masala yechildi ✓";$("#puzzle-hint").textContent=p.solution;ground.set({viewOnly:true})}else $("#puzzle-hint").textContent=p.hint;
   const reset=()=>{board.load(p.fen);ground.set({fen:p.fen,viewOnly:done,movable:{color:"white",dests:new Map([[p.fen.includes("k7/8/1QK")?"b6":"g6",[p.fen.includes("k7/8/1QK")?"b7":"g7"]]])}})};
