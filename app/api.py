@@ -175,6 +175,17 @@ async def leaderboard(db: AsyncSession = Depends(db_session)):
 
 @app.websocket("/ws/{game_id}")
 async def websocket_game(ws: WebSocket, game_id: str):
+    try:
+        init_data = ws.query_params.get("init_data", "")
+        async with Session() as db:
+            user = await current_user(init_data, db)
+            game = await db.get(Game, game_id)
+            if not game or user.id not in (game.white_id, game.black_id):
+                await ws.close(code=1008)
+                return
+    except HTTPException:
+        await ws.close(code=1008)
+        return
     await ws.accept()
     rooms.setdefault(game_id, set()).add(ws)
     try:
