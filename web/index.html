@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="uz">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script><title>Telegram Chess</title></head>
+<body><div id="app"><header><b>♟ Telegram Chess</b><span id="rating"></span></header>
+<main><div id="board"></div><section class="controls">
+<div class="row"><button id="bot">🤖 Bot bilan</button><button id="friend">👥 Do‘st bilan</button><button id="random">🎲 Tasodifiy</button></div>
+<div class="row"><select id="level"><option value="1">1 · Boshlang‘ich</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4 · O‘rta</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8 · Kuchli</option></select>
+<select id="minutes"><option value="1">1+0 Bullet</option><option value="3">3+2 Blitz</option><option value="5" selected>5+0 Blitz</option><option value="10">10+5 Rapid</option><option value="30">30+0 Klassik</option></select></div>
+<div class="row"><button id="resign">Taslim bo‘lish</button><button id="pgn">PGN nusxalash</button></div>
+<p id="status">O‘yinni boshlang</p><ol id="moves"></ol></section></main></div>
+<script type="module" src="/src/main.js"></script></body></html>
