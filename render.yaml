@@ -11,6 +11,11 @@ services:
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
         generateValue: true
+      - key: TELEGRAM_WEBAPP_URL
+        fromService:
+          type: web
+          name: chess-uz-web
+          property: host
       - key: STOCKFISH_PATH
         value: /usr/games/stockfish
 
