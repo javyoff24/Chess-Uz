@@ -1,16 +1,31 @@
-import uuid, chess
+import uuid, chess, os, secrets, logging
 from datetime import datetime, timezone
-from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Request
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
+from aiogram import Bot, Dispatcher
+from aiogram.types import Update
 from app.db import Session, init_db
 from app.models import User, Game
 from app.schemas import AuthIn, NewGameIn, MoveIn
 from app.security import validate_init_data
 from app.engine import board_from_fen, apply_move, outcome, engine_move, pgn_text
+from app.config import settings
+from app.bot import router as telegram_router
 
+logger = logging.getLogger(__name__)
 app = FastAPI(title="Telegram Chess API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 rooms: dict[str, set[WebSocket]] = {}
+telegram_bot: Bot | None = None
+telegram_dispatcher: Dispatcher | None = None
 
 async def db_session():
     async with Session() as s:
@@ -18,7 +33,44 @@ async def db_session():
 
 @app.on_event("startup")
 async def startup():
+    global telegram_bot, telegram_dispatcher
     await init_db()
+    if settings.bot_token:
+        telegram_bot = Bot(settings.bot_token)
+        telegram_dispatcher = Dispatcher()
+        telegram_dispatcher.include_router(telegram_router)
+        public_url = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
+        webhook_secret = settings.telegram_webhook_secret
+        if public_url and webhook_secret:
+            try:
+                await telegram_bot.set_webhook(
+                    f"{public_url}/telegram/webhook",
+                    secret_token=webhook_secret,
+                    allowed_updates=telegram_dispatcher.resolve_used_update_types(),
+                )
+                logger.info("Telegram webhook configured")
+            except Exception:
+                logger.exception("Could not configure Telegram webhook")
+        else:
+            logger.warning("Telegram webhook not configured: missing RENDER_EXTERNAL_URL or TELEGRAM_WEBHOOK_SECRET")
+
+@app.on_event("shutdown")
+async def shutdown():
+    if telegram_bot:
+        await telegram_bot.session.close()
+
+@app.post("/telegram/webhook")
+async def telegram_webhook(request: Request):
+    if telegram_bot is None or telegram_dispatcher is None:
+        raise HTTPException(503, "Telegram bot is not configured")
+    expected = settings.telegram_webhook_secret
+    received = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not expected or not secrets.compare_digest(received, expected):
+        raise HTTPException(403, "Invalid webhook secret")
+    payload = await request.json()
+    update = Update.model_validate(payload, context={"bot": telegram_bot})
+    await telegram_dispatcher.feed_update(telegram_bot, update)
+    return {"ok": True}
 
 async def current_user(init_data: str, db: AsyncSession):
     tg = validate_init_data(init_data)
@@ -33,7 +85,7 @@ async def current_user(init_data: str, db: AsyncSession):
 
 @app.get("/health")
 async def health():
-    return {"ok": True}
+    return {"ok": True, "telegram_webhook": telegram_bot is not None}
 
 @app.post("/auth")
 async def auth(body: AuthIn, db: AsyncSession = Depends(db_session)):
