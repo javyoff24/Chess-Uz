@@ -370,6 +370,18 @@ async def game_analysis(game_id: str, init_data: str, db: AsyncSession = Depends
         logger.exception("Stockfish analysis unavailable")
         raise HTTPException(503, "Tahlil dvigateli hozircha mavjud emas")
 
+@app.get("/puzzle")
+async def daily_puzzle():
+    puzzles = [
+        {"id": "mate-one-a", "fen": "7k/8/5KQ1/8/8/8/8/8 w - - 0 1",
+         "solution_uci": "g6g7", "solution": "Qg7#", "hint": "Vazirni shohga yaqinlashtiring."},
+        {"id": "mate-one-b", "fen": "k7/8/1QK5/8/8/8/8/8 w - - 0 1",
+         "solution_uci": "b6b7", "solution": "Qb7#", "hint": "Vazir bilan bir yurishda mot qiling."},
+    ]
+    day = datetime.now(timezone.utc).date().toordinal()
+    puzzle = puzzles[day % len(puzzles)]
+    return {**puzzle, "date": datetime.now(timezone.utc).date().isoformat(), "title": "Bir yurishda mot"}
+    
 @app.websocket("/ws/{game_id}")
 async def websocket_game(ws: WebSocket, game_id: str):
     try:
