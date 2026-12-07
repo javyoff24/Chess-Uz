@@ -22,3 +22,17 @@ def test_checkmate_is_reported():
     result = outcome(board)
     assert result is not None
     assert result.winner is True
+
+@pytest.mark.parametrize(
+    ("fen", "uci"),
+    [
+        ("7k/8/5KQ1/8/8/8/8/8 w - - 0 1", "g6g7"),
+        ("k7/8/1QK5/8/8/8/8/8 w - - 0 1", "b6b7"),
+    ],
+)
+def test_daily_puzzles_are_legal_mate_in_one(fen, uci):
+    board = chess.Board(fen)
+    move = chess.Move.from_uci(uci)
+    assert move in board.legal_moves
+    board.push(move)
+    assert board.is_checkmate()
