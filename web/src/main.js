@@ -7,7 +7,8 @@ import "./style.css";
 
 const tg = window.Telegram?.WebApp;
 tg?.ready(); tg?.expand();
-const API = import.meta.env.VITE_API_URL || "";
+const rawApi = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API = rawApi && !/^https?:\/\//i.test(rawApi) ? `https://${rawApi}` : rawApi;
 const initData = tg?.initData || "";
 let gameId = null, color = "white", ws = null, chess = new Chess(), pgn = "";
 const boardEl = document.getElementById("board");
@@ -49,7 +50,9 @@ async function create(mode) {
 function connect() {
   ws?.close();
   const base = API || location.origin;
-  ws = new WebSocket(base.replace(/^http/,"ws")+`/ws/${gameId}`);
+  const socketUrl = new URL(`/ws/${gameId}`, base);
+  socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(socketUrl);
   ws.onmessage = e => {
     const d=JSON.parse(e.data); chess.load(d.fen); pgn=d.pgn; syncBoard(d.last_move);
     statusEl.textContent=d.status==="finished" ? `Partiya tugadi: ${d.result}` : "Yurish navbati";
