@@ -23,6 +23,7 @@ class Game(Base):
     white_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     black_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     mode: Mapped[str] = mapped_column(String(16), default="friend")
+    level: Mapped[int] = mapped_column(Integer, default=4)
     fen: Mapped[str] = mapped_column(Text)
     pgn: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(16), default="active")
