@@ -1,42 +1,32 @@
 services:
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: chess
-      POSTGRES_USER: chess
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-    volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U chess -d chess"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
   api:
     build: .
     command: uvicorn app.api:app --host 0.0.0.0 --port 8000
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://chess:${POSTGRES_PASSWORD:-change-me}@db:5432/chess
+      DATABASE_URL: sqlite+aiosqlite:////data/chess.db
       STOCKFISH_PATH: /usr/games/stockfish
-    depends_on:
-      db: {condition: service_healthy}
-    ports: ["8000:8000"]
+    volumes:
+      - ./data:/data
+    ports:
+      - "8000:8000"
   bot:
     build: .
     command: python -m app.bot
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://chess:${POSTGRES_PASSWORD:-change-me}@db:5432/chess
+      DATABASE_URL: sqlite+aiosqlite:////data/chess.db
+    volumes:
+      - ./data:/data
     depends_on:
-      db: {condition: service_healthy}
-      api: {condition: service_started}
+      - api
   web:
     image: node:22-alpine
     working_dir: /web
-    volumes: ["./web:/web"]
+    volumes:
+      - ./web:/web
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
-    ports: ["5173:5173"]
+    ports:
+      - "5173:5173"
     environment:
       VITE_API_URL: http://localhost:8000
-volumes:
-  pgdata:
