@@ -35,7 +35,7 @@ PostgreSQL ishlatilmaydi; SQLite ishlatiladi. Render Free fayl tizimi doimiy ema
 ## Hozirgi cheklovlar
 - Bot bilan o‘yinda foydalanuvchi oq donalarda o‘ynaydi; rang tanlash hozircha qo‘llanmaydi.
 - Cheksiz vaqt nazorati yo‘q; 1–180 daqiqali partiyalar ishlaydi.
-- Kunlik puzzle katalogi va yurishma-yurish Stockfish tahlili hali to‘liq ulanmagan; tahlil endpointi joriy pozitsiyani baholaydi.
+- Kunlik puzzle hozircha ikki dona mate-in-one masalasini kunma-kun almashtiradi; katta puzzle katalogi va progress statistikasi hali yo‘q. Stockfish tahlili joriy pozitsiyani baholaydi, yurishma-yurish tahlil emas.
 - Durang taklifi Mini App ochiq turgan ikki o‘yinchi orasida ishlaydi; raqib taklifni yana bosib qabul qiladi.
 - ELO online (friend/random) partiyalarda oddiy ±16 qadam bilan o‘zgaradi; bot o‘yinlari ELO ga ta’sir qilmaydi.
 - Render Free + SQLite doimiy ma’lumot saqlash uchun production darajasida emas.
