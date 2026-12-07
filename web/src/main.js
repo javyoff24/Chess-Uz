@@ -52,6 +52,7 @@ function connect() {
   const base = API || location.origin;
   const socketUrl = new URL(`/ws/${gameId}`, base);
   socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
+  socketUrl.searchParams.set("init_data", initData);
   ws = new WebSocket(socketUrl);
   ws.onmessage = e => {
     const d=JSON.parse(e.data); chess.load(d.fen); pgn=d.pgn; syncBoard(d.last_move);
