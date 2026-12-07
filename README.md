@@ -2,6 +2,12 @@
 
 Telegram bot va Telegram Mini App orqali shaxmat o'ynash uchun MVP. Stack: Python 3.11, aiogram 3, FastAPI, SQLAlchemy, SQLite, python-chess, Stockfish, Vite va Chessground.
 
+## Mini App interfeysi
+- Mobil-first bosh sahifa, o‘yin sozlamalari, shaxmat doskasi, profil, reyting, kunlik masala, tahlil va sozlamalar ekranlari.
+- Telegram theme, safe-area, haptic feedback, back navigation va WebSocket reconnect.
+- Chessground + chess.js: klient yurishlarni ko‘rsatadi, yakuniy tekshiruv serverdagi python-chess orqali amalga oshadi.
+- Cburnett dona to‘plami Chessground bilan birga keladi. Merida/Alpha hozircha UI tanlovlariga ulanmagan.
+
 ## Hozirgi imkoniyatlar
 - Telegram Mini App initData imzosini serverda tekshirish.
 - Serverda python-chess orqali yurishlarni tekshirish.
@@ -30,7 +36,7 @@ Telegram bot va Telegram Mini App orqali shaxmat o'ynash uchun MVP. Stack: Pytho
 PostgreSQL olib tashlangan, SQLite ishlatiladi. Render Free serverining fayl tizimi doimiy emas; restart, redeploy yoki instance almashganda SQLite ma'lumotlari yo'qolishi mumkin. Lokal Docker Compose esa ./data papkasini volume sifatida saqlaydi. Doimiy production ma'lumotlari uchun keyinchalik persistent disk yoki tashqi DB kerak bo'ladi.
 
 ## MVP cheklovlari
-Do'stga taklifni qabul qilish va random matchmaking hali to'liq ulanmagan. Ratingni avtomatik hisoblash, server-side to'liq soat nazorati, durang taklifi, o'yin tarixini to'liq PGN sifatida saqlash va puzzle rejimi keyingi bosqichda bajarilishi kerak.
+Mini App'dagi do‘st bilan o‘ynash va random matchmaking tugmalari hozircha UI darajasida; backendda raqib qidirish, taklifni qabul qilish va partiyaga qo‘shilish endpointlari yo‘q. Rang tanlash bot partiyasiga hali uzatilmaydi. Server-side soat hisoblash bazaviy, lekin live countdown, durang taklifi, ratingni yangilash, o‘yin tarixini saqlash, puzzle endpointlari va Stockfish tahlili hali to‘liq bajarilmagan. Profil statistikasi va tahlil sahifalari hozircha tayyor UI/placeholder hisoblanadi. Shuning uchun bu versiyani to‘liq production o‘yin deb hisoblamang.
 
 ## Litsenziyalar
 - python-chess: GPL-3.0-or-later.
