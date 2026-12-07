@@ -22,8 +22,6 @@ services:
           property: connectionString
       - key: STOCKFISH_PATH
         value: /usr/games/stockfish
-      - key: TELEGRAM_WEBAPP_URL
-        value: https://example.com
 
   - type: worker
     name: chess-uz-bot
@@ -34,6 +32,8 @@ services:
     dockerCommand: python -m app.bot
     envVars:
       - key: BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBAPP_URL
         sync: false
       - key: DATABASE_URL
         fromDatabase:
