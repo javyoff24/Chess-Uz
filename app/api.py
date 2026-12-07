@@ -52,9 +52,18 @@ async def current_user(init_data: str, db: AsyncSession) -> User:
 
 def game_payload(game: Game, user: User):
     color = "white" if user.id == game.white_id else "black"
+    white_ms, black_ms = game.white_ms, game.black_ms
+    if game.status == "active":
+        started = game.turn_started.replace(tzinfo=timezone.utc) if game.turn_started.tzinfo is None else game.turn_started
+        elapsed = max(0, int((datetime.now(timezone.utc) - started).total_seconds() * 1000))
+        board = board_from_fen(game.fen)
+        if board.turn == chess.WHITE:
+            white_ms = max(0, white_ms - elapsed)
+        else:
+            black_ms = max(0, black_ms - elapsed)
     return {"id": game.id, "game_id": game.id, "fen": game.fen, "pgn": game.pgn,
             "status": game.status, "result": game.result, "color": color, "mode": game.mode,
-            "white_ms": game.white_ms, "black_ms": game.black_ms,
+            "white_ms": white_ms, "black_ms": black_ms,
             "invite_url": f"https://t.me/{bot_username}?startapp=join_{game.id}" if game.mode == "friend" and game.status == "waiting" and bot_username else None}
 
 async def broadcast(game_id: str, payload: dict):
@@ -267,8 +276,17 @@ async def make_move(game_id: str, body: MoveIn, init_data: str, db: AsyncSession
     await broadcast(game_id, payload)
     if game.mode == "bot" and game.status == "active" and board.turn == chess.BLACK:
         try:
+            engine_started = datetime.now(timezone.utc)
             uci = await asyncio.to_thread(engine_move, board, game.level)
+            engine_elapsed = max(0, int((datetime.now(timezone.utc) - engine_started).total_seconds() * 1000))
+            game.black_ms -= engine_elapsed
+            if game.black_ms <= 0:
+                await finish_game(db, game, "1-0")
+                payload = {"event": "finished", "game": game_payload(game, user), "reason": "Bot vaqti tugadi"}
+                await broadcast(game_id, payload)
+                return {**game_payload(game, user), "reason": "Bot vaqti tugadi"}
             apply_move(board, uci)
+            game.black_ms += game.increment_ms
             game.fen, game.pgn = board.fen(), pgn_text(board)
             game.turn_started = datetime.now(timezone.utc)
             result = outcome(board)
