@@ -11,7 +11,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.types import Update, BotCommand
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import desc, select, or_
+from sqlalchemy import desc, select, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot import router as telegram_router
@@ -171,16 +171,21 @@ async def profile(init_data: str, db: AsyncSession = Depends(db_session)):
 async def create_game(body: NewGameIn, init_data: str, db: AsyncSession = Depends(db_session)):
     user = await current_user(init_data, db)
     if body.mode == "random":
+        cutoff = datetime.now(timezone.utc).replace(tzinfo=None)
         waiting = (await db.execute(select(Game).where(
             Game.mode == "random", Game.status == "waiting", Game.black_id.is_(None),
-            Game.white_id != user.id).order_by(Game.created_at).limit(1))).scalar_one_or_none()
+            Game.white_id != user.id, Game.created_at >= cutoff.replace(microsecond=0) - __import__("datetime").timedelta(minutes=15)
+        ).order_by(Game.created_at).limit(1))).scalar_one_or_none()
         if waiting:
-            waiting.black_id = user.id
-            waiting.status = "active"
-            waiting.turn_started = datetime.now(timezone.utc)
+            now = datetime.now(timezone.utc)
+            claimed = await db.execute(update(Game).where(
+                Game.id == waiting.id, Game.status == "waiting", Game.black_id.is_(None)
+            ).values(black_id=user.id, status="active", turn_started=now))
             await db.commit()
-            await broadcast(waiting.id, {"event": "joined", **game_payload(waiting, user)})
-            return game_payload(waiting, user)
+            if claimed.rowcount == 1:
+                await db.refresh(waiting)
+                await broadcast(waiting.id, {"event": "joined", "game": {"id": waiting.id, "status": "active"}})
+                return game_payload(waiting, user)
     gid = str(uuid.uuid4())
     is_waiting = body.mode in ("friend", "random")
     game = Game(id=gid, white_id=user.id, mode=body.mode, level=body.level,
@@ -218,12 +223,16 @@ async def join_game(game_id: str, init_data: str, db: AsyncSession = Depends(db_
         return game_payload(game, user)
     if game.status != "waiting" or game.black_id is not None:
         raise HTTPException(409, "Bu partiyaga boshqa o‘yinchi qo‘shilgan yoki partiya tugagan")
-    game.black_id = user.id
-    game.status = "active"
-    game.turn_started = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    claimed = await db.execute(update(Game).where(
+        Game.id == game_id, Game.status == "waiting", Game.black_id.is_(None),
+        Game.white_id != user.id
+    ).values(black_id=user.id, status="active", turn_started=now))
     await db.commit()
-    payload = {"event": "joined", "game": {"id": game.id, "status": game.status}}
-    await broadcast(game_id, payload)
+    if claimed.rowcount != 1:
+        raise HTTPException(409, "Bu partiyaga boshqa o‘yinchi qo‘shilib bo‘ldi")
+    await db.refresh(game)
+    await broadcast(game_id, {"event": "joined", "game": {"id": game.id, "status": game.status}})
     return game_payload(game, user)
 
 @app.get("/games/{game_id}")
