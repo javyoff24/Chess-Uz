@@ -96,7 +96,7 @@ async def auth(body: AuthIn, db: AsyncSession = Depends(db_session)):
 async def create_game(body: NewGameIn, init_data: str, db: AsyncSession = Depends(db_session)):
     user = await current_user(init_data, db)
     gid = str(uuid.uuid4())
-    game = Game(id=gid, white_id=user.id, mode=body.mode, fen=chess.Board().fen(),
+    game = Game(id=gid, white_id=user.id, mode=body.mode, level=body.level, fen=chess.Board().fen(),
                 white_ms=body.minutes*60000, black_ms=body.minutes*60000,
                 increment_ms=body.increment*1000)
     db.add(game)
@@ -106,9 +106,10 @@ async def create_game(body: NewGameIn, init_data: str, db: AsyncSession = Depend
 
 @app.get("/games/{game_id}")
 async def get_game(game_id: str, init_data: str, db: AsyncSession = Depends(db_session)):
-    await current_user(init_data, db)
+    user = await current_user(init_data, db)
     game = await db.get(Game, game_id)
     if not game: raise HTTPException(404, "Partiya topilmadi")
+    if user.id not in (game.white_id, game.black_id): raise HTTPException(403, "Siz bu partiyada emassiz")
     return {"id":game.id,"fen":game.fen,"status":game.status,"result":game.result,
             "white_ms":game.white_ms,"black_ms":game.black_ms,"pgn":game.pgn}
 
@@ -146,7 +147,7 @@ async def make_move(game_id: str, body: MoveIn, init_data: str, db: AsyncSession
         except Exception: rooms[game_id].discard(ws)
     if game.mode == "bot" and game.status == "active" and board.turn == chess.BLACK:
         import asyncio
-        uci = await asyncio.to_thread(engine_move, board, 4)
+        uci = await asyncio.to_thread(engine_move, board, game.level)
         apply_move(board, uci)
         game.fen, game.pgn, game.turn_started = board.fen(), pgn_text(board), datetime.now(timezone.utc)
         result = outcome(board)
