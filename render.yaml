@@ -16,29 +16,16 @@ services:
     envVars:
       - key: BOT_TOKEN
         sync: false
-      - key: DATABASE_URL
-        fromDatabase:
-          name: chess-uz-db
-          property: connectionString
-      - key: STOCKFISH_PATH
-        value: /usr/games/stockfish
-
-  - type: worker
-    name: chess-uz-bot
-    runtime: docker
-    region: frankfurt
-    plan: starter
-    dockerfilePath: ./Dockerfile
-    dockerCommand: python -m app.bot
-    envVars:
-      - key: BOT_TOKEN
-        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
       - key: TELEGRAM_WEBAPP_URL
         sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: chess-uz-db
           property: connectionString
+      - key: STOCKFISH_PATH
+        value: /usr/games/stockfish
 
   - type: web
     name: chess-uz-web
