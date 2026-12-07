@@ -3,7 +3,7 @@ import logging
 import os
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.parse import quote
 
 import chess
@@ -174,7 +174,7 @@ async def create_game(body: NewGameIn, init_data: str, db: AsyncSession = Depend
         cutoff = datetime.now(timezone.utc).replace(tzinfo=None)
         waiting = (await db.execute(select(Game).where(
             Game.mode == "random", Game.status == "waiting", Game.black_id.is_(None),
-            Game.white_id != user.id, Game.created_at >= cutoff.replace(microsecond=0) - __import__("datetime").timedelta(minutes=15)
+            Game.white_id != user.id, Game.created_at >= cutoff.replace(microsecond=0) - timedelta(minutes=15)
         ).order_by(Game.created_at).limit(1))).scalar_one_or_none()
         if waiting:
             now = datetime.now(timezone.utc)
