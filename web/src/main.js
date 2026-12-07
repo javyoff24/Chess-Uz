@@ -66,7 +66,7 @@ async function onMove(orig,dest) {
   const res=await fetch(`${API}/games/${gameId}/move?${await authQuery()}`,{method:"POST",
     headers:{"Content-Type":"application/json"},body:JSON.stringify({uci})});
   const d=await res.json();
-  if (!res.ok) { statusEl.textContent=d.detail||"Yurish qabul qilinmadi"; return; }
+  if (!res.ok) { statusEl.textContent=d.detail||"Yurish qabul qilinmadi"; syncBoard(); return; }
   chess.load(d.fen); pgn=d.pgn; syncBoard(d.last_move);
   if(d.status==="finished") statusEl.textContent=`Partiya tugadi: ${d.result}`;
 }
