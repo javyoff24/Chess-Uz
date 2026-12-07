@@ -1,0 +1,8 @@
+{
+  "name": "telegram-chess-web",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {"dev": "vite --host 0.0.0.0", "build": "vite build", "preview": "vite preview --host 0.0.0.0"},
+  "dependencies": {"chessground": "^9.2.1", "chess.js": "^1.4.0"},
+  "devDependencies": {"vite": "^6.0.0", "typescript": "^5.7.0"}
+}
