@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, Integer, DateTime, ForeignKey, Text
+from sqlalchemy import String, Integer, DateTime, ForeignKey, Text, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
 
@@ -20,16 +20,18 @@ class User(Base):
 class Game(Base):
     __tablename__ = "games"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    white_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    black_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    white_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    black_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     mode: Mapped[str] = mapped_column(String(16), default="friend")
     level: Mapped[int] = mapped_column(Integer, default=4)
     fen: Mapped[str] = mapped_column(Text)
     pgn: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(16), default="active")
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)
     result: Mapped[str] = mapped_column(String(8), default="*")
     white_ms: Mapped[int] = mapped_column(Integer, default=300000)
     black_ms: Mapped[int] = mapped_column(Integer, default=300000)
     increment_ms: Mapped[int] = mapped_column(Integer, default=0)
     turn_started: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    result_recorded: Mapped[bool] = mapped_column(Boolean, default=False)
+    draw_offer_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
