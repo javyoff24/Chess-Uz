@@ -1,0 +1,55 @@
+databases:
+  - name: chess-uz-db
+    databaseName: chess
+    user: chess
+    plan: free
+    region: frankfurt
+
+services:
+  - type: web
+    name: chess-uz-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: chess-uz-db
+          property: connectionString
+      - key: STOCKFISH_PATH
+        value: /usr/games/stockfish
+      - key: TELEGRAM_WEBAPP_URL
+        value: https://example.com
+
+  - type: worker
+    name: chess-uz-bot
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m app.bot
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: chess-uz-db
+          property: connectionString
+
+  - type: web
+    name: chess-uz-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    region: frankfurt
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: chess-uz-api
+          property: host
