@@ -1,4 +1,5 @@
-from aiogram import Router
+import asyncio
+from aiogram import Bot, Dispatcher, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from app.config import settings
@@ -66,3 +67,17 @@ async def settings_cmd(message: Message):
 @router.message(Command("help"))
 async def help_cmd(message: Message):
     await message.answer(menu_text(), reply_markup=app_button(), parse_mode="HTML")
+
+async def main():
+    if not settings.bot_token:
+        raise RuntimeError("BOT_TOKEN muhit o‘zgaruvchisiga kiritilishi kerak")
+    bot = Bot(settings.bot_token)
+    dp = Dispatcher()
+    dp.include_router(router)
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await bot.session.close()
+
+if __name__ == "__main__":
+    asyncio.run(main())
