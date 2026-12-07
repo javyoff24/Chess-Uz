@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 import chess
 from aiogram import Bot, Dispatcher
-from aiogram.types import Update
+from aiogram.types import Update, BotCommand
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import desc, select, or_
@@ -104,7 +104,7 @@ async def startup():
             me = await telegram_bot.get_me()
             bot_username = me.username or ""
             await telegram_bot.set_my_commands([
-                __import__("aiogram").types.BotCommand(command="start", description="Shaxmatni boshlash"),
+                BotCommand(command="start", description="Shaxmatni boshlash"),
                 __import__("aiogram").types.BotCommand(command="play", description="O‘yin menyusi"),
                 __import__("aiogram").types.BotCommand(command="profile", description="Profilim"),
                 __import__("aiogram").types.BotCommand(command="top", description="Reyting jadvali"),
@@ -185,6 +185,19 @@ async def create_game(body: NewGameIn, init_data: str, db: AsyncSession = Depend
     if body.mode == "friend" and not payload["invite_url"]:
         payload["invite_url"] = None
     return payload
+
+@app.post("/games/{game_id}/cancel")
+async def cancel_waiting_game(game_id: str, init_data: str, db: AsyncSession = Depends(db_session)):
+    user = await current_user(init_data, db)
+    game = await db.get(Game, game_id)
+    if not game or game.white_id != user.id:
+        raise HTTPException(404, "Partiya topilmadi")
+    if game.status != "waiting":
+        raise HTTPException(409, "Faqat raqib kutilayotgan partiyani bekor qilish mumkin")
+    game.status = "cancelled"
+    await db.commit()
+    await broadcast(game_id, {"event": "cancelled", "game_id": game_id})
+    return {"status": "cancelled"}
 
 @app.post("/games/{game_id}/join")
 async def join_game(game_id: str, init_data: str, db: AsyncSession = Depends(db_session)):
