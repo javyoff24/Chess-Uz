@@ -9,8 +9,11 @@ router = Router()
 def app_button():
     if not settings.telegram_webapp_url:
         return None
+    url = settings.telegram_webapp_url.strip()
+    if not url.startswith(("https://", "http://")):
+        url = f"https://{url}"
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="♟ Shaxmat o‘ynash", web_app=WebAppInfo(url=settings.telegram_webapp_url))
+        InlineKeyboardButton(text="♟ Shaxmat o‘ynash", web_app=WebAppInfo(url=url))
     ]])
 
 def app_unavailable_text():
