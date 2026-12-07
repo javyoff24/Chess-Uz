@@ -1,45 +1,44 @@
-# Chess-Uz
+# Chess Uz
 
-Telegram bot va Telegram Mini App orqali shaxmat o'ynash uchun MVP. Stack: Python 3.11, aiogram 3, FastAPI, SQLAlchemy, SQLite, python-chess, Stockfish, Vite va Chessground.
+Telegram bot va Telegram Mini App orqali shaxmat o‘ynash loyihasi. Stack: Python 3.11, aiogram 3, FastAPI, SQLAlchemy, SQLite, python-chess, Stockfish, Vite, chess.js va Chessground.
 
-## Mini App interfeysi
-- Mobil-first bosh sahifa, o‘yin sozlamalari, shaxmat doskasi, profil, reyting, kunlik masala, tahlil va sozlamalar ekranlari.
-- Telegram theme, safe-area, haptic feedback, back navigation va WebSocket reconnect.
-- Chessground + chess.js: klient yurishlarni ko‘rsatadi, yakuniy tekshiruv serverdagi python-chess orqali amalga oshadi.
-- Cburnett dona to‘plami Chessground bilan birga keladi. Merida/Alpha hozircha UI tanlovlariga ulanmagan.
+## Ishlaydigan imkoniyatlar
+- Telegram WebApp initData imzosini serverda tekshirish.
+- Stockfish botiga qarshi o‘yin (8 daraja), server tomonda python-chess bilan yurish tekshiruvi.
+- Do‘stga taklif havolasi yuborish va Mini App orqali partiyaga qo‘shilish.
+- Tasodifiy raqib qidirish: navbatda kutish va raqib qo‘shilganda WebSocket orqali yangilanish.
+- Yurishlar, PGN, taslim bo‘lish, durang taklifi/qabul qilish.
+- Partiya tugaganda natija va ELO statistikalarini yangilash (online partiyalar uchun).
+- Profil, partiyalar tarixi va reyting jadvali API.
+- REST API, Telegram webhook va autentifikatsiyalangan WebSocket.
+- Light/dark theme, Telegram safe-area, haptic feedback va responsive Mini App.
 
-## Hozirgi imkoniyatlar
-- Telegram Mini App initData imzosini serverda tekshirish.
-- Serverda python-chess orqali yurishlarni tekshirish.
-- Stockfish bilan 8 darajali bot rejimi.
-- O'yin yaratish, yurish, taslim bo'lish va PGN eksport.
-- FastAPI REST API va autentifikatsiyalangan WebSocket.
-- Reyting jadvali API.
-
-## Render deploy
-1. Render Blueprint sahifasini ochib, yangi sync rejasini ko'ring.
-2. chess-uz-api servisidagi BOT_TOKEN qiymatini BotFather tokeniga almashtiring.
-3. Saqlash/redeploy qiling. TELEGRAM_WEBHOOK_SECRET avtomatik yaratiladi.
-4. TELEGRAM_WEBAPP_URL Render static sayt domenidan avtomatik olinadi.
-5. BotFather'da Mini App domeni sifatida chess-uz-web.onrender.com ni sozlang.
+## Render sozlash
+1. Render Blueprint orqali chess-uz-api va chess-uz-web servislarini yarating.
+2. chess-uz-api servisida BOT_TOKEN ni BotFather tokeni bilan to‘ldiring. Tokenni GitHub’ga yozmang.
+3. TELEGRAM_WEBHOOK_SECRET avtomatik generatsiya qilinadi.
+4. TELEGRAM_WEBAPP_URL frontend static domenidan olinadi.
+5. BotFather’da Mini App domenini chess-uz-web.onrender.com (yoki sizning domeningiz) qilib sozlang.
+6. GitHub main branch push qilinganda Render auto-deploy yoqilgan bo‘lsa servislar yangilanadi.
 
 ## Lokal ishga tushirish
-1. Python 3.11, Node.js 20+ va Stockfish o'rnating.
-2. .env.example faylini .env ga nusxalang va BOT_TOKEN ni kiriting.
-3. Backend uchun: pip install -r requirements.txt
-4. API: uvicorn app.api:app --reload
-5. Bot polling: python -m app.bot
-6. Frontend: web papkasida npm install va npm run dev.
-7. Docker Compose ishlatilsa, SQLite ma'lumotlari ./data papkasida saqlanadi.
+- Python 3.11, Node.js 20+ va Stockfish o‘rnating.
+- .env.example ni .env ga nusxalang va BOT_TOKEN ni kiriting.
+- API: pip install -r requirements.txt so‘ng uvicorn app.api:app --reload.
+- Lokal bot polling: python -m app.bot (API lokal rejimda RENDER_EXTERNAL_URL bo‘lmasa webhook o‘rnatmaydi).
+- Frontend: cd web && npm install && npm run dev.
+- Docker Compose: docker compose up --build.
 
-## Ma'lumotlar bazasi
-PostgreSQL olib tashlangan, SQLite ishlatiladi. Render Free serverining fayl tizimi doimiy emas; restart, redeploy yoki instance almashganda SQLite ma'lumotlari yo'qolishi mumkin. Lokal Docker Compose esa ./data papkasini volume sifatida saqlaydi. Doimiy production ma'lumotlari uchun keyinchalik persistent disk yoki tashqi DB kerak bo'ladi.
+## Ma’lumotlar bazasi
+PostgreSQL ishlatilmaydi; SQLite ishlatiladi. Render Free fayl tizimi doimiy emas, shuning uchun restart/redeploy/instance almashtirilganda partiyalar va reytinglar yo‘qolishi mumkin. Production uchun Render persistent disk yoki tashqi PostgreSQL kerak. Joriy Blueprint bepul va disksiz holatda qoladi.
 
-## MVP cheklovlari
-Mini App'dagi do‘st bilan o‘ynash va random matchmaking tugmalari hozircha UI darajasida; backendda raqib qidirish, taklifni qabul qilish va partiyaga qo‘shilish endpointlari yo‘q. Rang tanlash bot partiyasiga hali uzatilmaydi. Server-side soat hisoblash bazaviy, lekin live countdown, durang taklifi, ratingni yangilash, o‘yin tarixini saqlash, puzzle endpointlari va Stockfish tahlili hali to‘liq bajarilmagan. Profil statistikasi va tahlil sahifalari hozircha tayyor UI/placeholder hisoblanadi. Shuning uchun bu versiyani to‘liq production o‘yin deb hisoblamang.
+## Hozirgi cheklovlar
+- Bot bilan o‘yinda foydalanuvchi oq donalarda o‘ynaydi; rang tanlash hozircha qo‘llanmaydi.
+- Cheksiz vaqt nazorati yo‘q; 1–180 daqiqali partiyalar ishlaydi.
+- Kunlik puzzle katalogi va yurishma-yurish Stockfish tahlili hali to‘liq ulanmagan; tahlil endpointi joriy pozitsiyani baholaydi.
+- Durang taklifi Mini App ochiq turgan ikki o‘yinchi orasida ishlaydi; raqib taklifni yana bosib qabul qiladi.
+- ELO online (friend/random) partiyalarda oddiy ±16 qadam bilan o‘zgaradi; bot o‘yinlari ELO ga ta’sir qilmaydi.
+- Render Free + SQLite doimiy ma’lumot saqlash uchun production darajasida emas.
 
-## Litsenziyalar
-- python-chess: GPL-3.0-or-later.
-- Stockfish: GPL-3.0.
-- Chessground: GPL-3.0-or-later.
-- Chessground assetlari uchun upstream attribution shartlarini tekshiring.
+## Testlar
+GitHub Actions backend sintaksisi/unit testlarini va frontend Vite build'ini tekshiradi.
