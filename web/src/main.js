@@ -5,78 +5,43 @@ import "chessground/assets/chessground.brown.css";
 import "chessground/assets/chessground.cburnett.css";
 import "./style.css";
 
-const tg = window.Telegram?.WebApp;
-tg?.ready(); tg?.expand();
-const rawApi = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-const API = rawApi && !/^https?:\/\//i.test(rawApi) ? `https://${rawApi}` : rawApi;
-const initData = tg?.initData || "";
-let gameId = null, color = "white", ws = null, chess = new Chess(), pgn = "";
-const boardEl = document.getElementById("board");
-const statusEl = document.getElementById("status");
-const movesEl = document.getElementById("moves");
-function legalDests() {
-  const map = new Map();
-  for (const m of chess.moves({ verbose: true })) {
-    if (!map.has(m.from)) map.set(m.from, []);
-    map.get(m.from).push(m.to);
-  }
-  return map;
-}
-const ground = Chessground(boardEl, {
-  orientation: color, coordinates: true, viewOnly: false,
-  movable: { free: false, color, dests: legalDests(), events: { after: onMove } },
-  drawable: { enabled: true }, animation: { enabled: true, duration: 180 },
-  highlight: { lastMove: true, check: true }
-});
-function syncBoard(lastMove) {
-  ground.set({ fen: chess.fen(), turnColor: chess.turn() === "w" ? "white" : "black",
-    movable: { color: chess.turn() === "w" ? "white" : "black", dests: legalDests() },
-    lastMove: lastMove ? [lastMove.slice(0,2), lastMove.slice(2,4)] : undefined,
-    check: chess.isCheck() });
-  movesEl.innerHTML = chess.history().map((m,i)=>'<li>'+(i%2===0?Math.floor(i/2)+1+'. ':'')+m+'</li>').join("");
-}
-async function authQuery() { return 'init_data='+encodeURIComponent(initData); }
-async function create(mode) {
-  if (!initData) { statusEl.textContent = "Mini App’ni Telegram ichidan oching."; return; }
-  const res = await fetch(`${API}/games?${await authQuery()}`, { method:"POST", headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({mode, minutes:+document.getElementById("minutes").value, increment:0, level:+document.getElementById("level").value}) });
-  const data = await res.json();
-  if (!res.ok) { statusEl.textContent = data.detail || "Xatolik"; return; }
-  gameId=data.game_id; color=data.color; chess.reset(); ground.set({orientation:color}); syncBoard();
-  statusEl.textContent = mode==="bot" ? "Bot bilan o‘yin boshlandi" : "Partiya yaratildi";
-  if (data.invite_url) { await navigator.clipboard?.writeText(data.invite_url); statusEl.textContent += " · Taklif havolasi nusxalandi"; }
-  connect();
-}
-function connect() {
-  ws?.close();
-  const base = API || location.origin;
-  const socketUrl = new URL(`/ws/${gameId}`, base);
-  socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
-  socketUrl.searchParams.set("init_data", initData);
-  ws = new WebSocket(socketUrl);
-  ws.onmessage = e => {
-    const d=JSON.parse(e.data); chess.load(d.fen); pgn=d.pgn; syncBoard(d.last_move);
-    statusEl.textContent=d.status==="finished" ? `Partiya tugadi: ${d.result}` : "Yurish navbati";
-  };
-}
-async function onMove(orig,dest) {
-  if (!gameId) return;
-  const move=chess.moves({square:orig,verbose:true}).find(m=>m.to===dest);
-  if (!move) { syncBoard(); return; }
-  const uci=orig+dest+(move.promotion||"");
-  const res=await fetch(`${API}/games/${gameId}/move?${await authQuery()}`,{method:"POST",
-    headers:{"Content-Type":"application/json"},body:JSON.stringify({uci})});
-  const d=await res.json();
-  if (!res.ok) { statusEl.textContent=d.detail||"Yurish qabul qilinmadi"; syncBoard(); return; }
-  chess.load(d.fen); pgn=d.pgn; syncBoard(d.last_move);
-  if(d.status==="finished") statusEl.textContent=`Partiya tugadi: ${d.result}`;
-}
-document.getElementById("bot").onclick=()=>create("bot");
-document.getElementById("friend").onclick=()=>create("friend");
-document.getElementById("random").onclick=()=>create("random");
-document.getElementById("pgn").onclick=()=>navigator.clipboard?.writeText(pgn);
-document.getElementById("resign").onclick=async()=>{
-  if(!gameId)return;
-  const r=await fetch(`${API}/games/${gameId}/resign?${await authQuery()}`,{method:"POST"});
-  const d=await r.json(); statusEl.textContent=`Partiya tugadi: ${d.result}`;
-};
+const tg=window.Telegram&&window.Telegram.WebApp; tg&&tg.ready(); tg&&tg.expand();
+const raw=(import.meta.env.VITE_API_URL||"").replace(/\/$/,"");
+const API=raw&&!/^https?:\/\//i.test(raw)?"https://"+raw:raw;
+const initData=tg&&tg.initData||"", app=document.querySelector("#app");
+const S={page:"home",user:{first_name:"Shaxmatchi",rating:1200},mode:"bot",level:4,color:"random",minutes:5,increment:0,gameId:null,orientation:"white",chess:new Chess(),pgn:"",lastMove:null,ws:null,ground:null,online:navigator.onLine,theme:localStorage.getItem("theme")||"system",board:localStorage.getItem("board")||"brown",sound:localStorage.getItem("sound")!=="off"};
+const $=s=>document.querySelector(s);
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function buzz(t){try{tg&&tg.HapticFeedback&&tg.HapticFeedback.impactOccurred(t||"light")}catch(e){}}
+function toast(s){let n=$("#toast");if(!n)return;n.textContent=s;n.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>n.classList.remove("show"),2600)}
+function theme(){let p=tg&&tg.themeParams||{},dark=S.theme==="dark"||(S.theme==="system"&&((tg&&tg.colorScheme==="dark")||(!tg&&matchMedia("(prefers-color-scheme: dark)").matches)));document.documentElement.dataset.theme=dark?"dark":"light";["bg_color","text_color","hint_color","button_color","button_text_color","secondary_bg_color"].forEach(k=>document.documentElement.style.setProperty("--"+k.replace("_","-"),p[k]||""))}
+function user(){return S.user.first_name||S.user.username||"Shaxmatchi"}
+function header(t,back){return '<header class="topbar">'+(back?'<button class="icon-btn" data-go="home">‹</button>':'<div class="brand"><span class="brand-mark">♞</span>Chess<span class="brand-accent">Uz</span></div>')+'<b>'+t+'</b><button class="icon-btn" data-go="settings">⚙</button></header>'}
+function nav(){return '<nav class="bottom-nav">'+[['home','⌂','Bosh sahifa'],['daily','✦','Masala'],['leaderboard','♛','Reyting'],['profile','◉','Profil']].map(x=>'<button class="'+(S.page===x[0]?'active':'')+'" data-go="'+x[0]+'"><span>'+x[1]+'</span><small>'+x[2]+'</small></button>').join("")+'</nav>'}
+function shell(t,content,back=true,withNav=true){app.innerHTML='<div class="app-shell">'+header(t,back)+'<main class="page">'+content+'</main>'+(withNav?nav():'')+'<div id="toast" class="toast"></div></div>';app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));}
+function go(p){buzz();S.page=p;render()}
+async function api(path,opts){if(!API)throw Error("API manzili sozlanmagan");let u=new URL(path,API);if(initData)u.searchParams.set("init_data",initData);let r=await fetch(u,{...opts,headers:{"Content-Type":"application/json",...(opts&&opts.headers||{})}});let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"Server xatosi");return d}
+function home(){shell("",'<section class="welcome"><div><span class="eyebrow">XUSH KELIBSIZ, '+esc(user().toUpperCase())+'</span><h1>Har bir yurish<br>— yangi imkoniyat.</h1><p>Bugun shaxmatda o‘zingizni sinab ko‘ring.</p></div><div class="welcome-avatar">'+esc(user().slice(0,1).toUpperCase())+'</div></section><section class="rating-strip"><div><small>Sizning reytingingiz</small><strong>♛ '+(S.user.rating||1200)+' <i>ELO</i></strong></div><div class="rating-divider"></div><div><small>Chess Uz</small><strong>O‘yin vaqti!</strong></div></section><h2 class="section-title">O‘yinni boshlash</h2><div class="mode-grid"><button class="mode-card primary-mode" data-mode="bot"><span>♟</span><b>Bot bilan o‘ynash</b><small>Stockfish bilan mashq qiling</small><i>→</i></button><button class="mode-card" data-mode="friend"><span>♙</span><b>Do‘st bilan</b><small>Do‘stingizni taklif qiling</small><i>→</i></button><button class="mode-card" data-mode="random"><span>⚡</span><b>Tasodifiy raqib</b><small>Yangi raqib toping</small><i>→</i></button><button class="mode-card puzzle-card" data-go="daily"><span>✦</span><b>Kunlik masala</b><small>Taktik fikrlashni oshiring</small><i>→</i></button></div><div class="quick-links"><button data-go="profile">◉ <span><b>Profil</b><small>Natijalar va statistika</small></span>→</button><button data-go="leaderboard">♛ <span><b>Reyting jadvali</b><small>Eng kuchli o‘yinchilar</small></span>→</button></div>');
+app.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;go("setup")});}
+function setup(){let modes={bot:"BOT BILAN",friend:"DO‘ST BILAN",random:"TASODIFIY RAQIB"};let times=[[1,0,"1+0","Bullet"],[3,2,"3+2","Blitz"],[5,0,"5+0","Blitz"],[10,0,"10+0","Rapid"],[15,10,"15+10","Rapid"],[0,0,"∞","Cheksiz"]];shell("Yangi partiya",'<div class="setup-intro"><span class="eyebrow">'+modes[S.mode]+'</span><h1>O‘yinni sozlang</h1><p>O‘zingizga qulay shartlarni tanlang.</p></div><section class="settings-card"><label class="field-label">Bot kuchi <b id="lvl">'+S.level+'/8</b></label><input id="level" type="range" min="1" max="8" value="'+S.level+'" '+(S.mode!=="bot"?"disabled":"")+'><div class="range-labels"><small>Yengil</small><small>Kuchli</small></div><div class="field-gap"><label class="field-label">Rangni tanlang</label><div class="choice-row">'+[['white','♔ Oq'],['random','⚖ Tasodifiy'],['black','♚ Qora']].map(x=>'<button data-color="'+x[0]+'" class="'+(S.color===x[0]?'selected':'')+'">'+x[1]+'</button>').join("")+'</div></div><div class="field-gap"><label class="field-label">Vaqt nazorati</label><div class="time-grid">'+times.map(x=>'<button data-time="'+x[0]+'" data-inc="'+x[1]+'" class="'+(S.minutes===x[0]&&S.increment===x[1]?'selected':'')+'"><b>'+x[2]+'</b><small>'+x[3]+'</small></button>').join("")+'</div></div><button class="primary-btn full-btn" id="begin">Boshlash <span>→</span></button></section>');
+$("#level").oninput=e=>{$("#lvl").textContent=e.target.value+"/8";S.level=+e.target.value};app.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{S.color=b.dataset.color;setup()});app.querySelectorAll("[data-time]").forEach(b=>b.onclick=()=>{S.minutes=+b.dataset.time;S.increment=+b.dataset.inc;setup()});$("#begin").onclick=createGame}
+async function createGame(){let b=$("#begin");b.disabled=true;b.textContent="Yuklanmoqda…";try{if(S.mode!=="bot")toast("Do‘st va tasodifiy raqib rejimi server matchmakingini kutmoqda.");let d=await api("/games",{method:"POST",body:JSON.stringify({mode:S.mode,minutes:S.minutes||5,increment:S.increment,level:S.level})});S.gameId=d.game_id;S.orientation=d.color||"white";S.chess=new Chess(d.fen);S.pgn="";S.lastMove=null;S.page="game";game();connect()}catch(e){toast(e.message);b.disabled=false;b.textContent="Boshlash →"}}
+function player(name,side,me){return '<div class="player-card"><span class="player-piece">'+(side==="white"?"♙":"♟")+'</span><div><b>'+esc(name)+'</b><small>'+(me?"Siz":"Raqib")+'</small></div><strong id="'+side+'-clock">05:00</strong></div>'}
+function game(){shell("Partiya",'<div class="game-topline"><span class="live-dot"></span><small id="connection">Ulanmoqda…</small><button id="flip" class="text-btn">↻ Aylantirish</button></div><div class="board-wrap">'+player(S.mode==="bot"?"Chess Bot":"Raqib",S.orientation==="white"?"black":"white",false)+'<div class="board-frame"><div id="board"></div></div>'+player(user(),S.orientation,true)+'</div><div class="game-toolbar"><button id="resign" class="danger-soft">⚑ Taslim</button><button id="draw" class="soft-btn">＝ Durang</button><button id="pgn" class="soft-btn">⇧ PGN</button></div><section class="moves-card"><div class="moves-head"><b>Yurishlar</b><small id="move-count">0 yurish</small></div><div id="moves" class="move-list">Birinchi yurishni bajaring</div></section><p id="game-status" class="game-hint">Oq donalar yuradi</p>',true,false);initBoard();$("#flip").onclick=()=>{S.orientation=S.orientation==="white"?"black":"white";S.ground.set({orientation:S.orientation})};$("#resign").onclick=resign;$("#draw").onclick=()=>toast("Durang taklifi serverda hali yo‘q.");$("#pgn").onclick=copyPgn}
+function dests(){let m=new Map();S.chess.moves({verbose:true}).forEach(x=>{if(!m.has(x.from))m.set(x.from,[]);m.get(x.from).push(x.to)});return m}
+function initBoard(){S.ground=Chessground($("#board"),{fen:S.chess.fen(),orientation:S.orientation,coordinates:true,movable:{free:false,color:S.chess.turn()==="w"?"white":"black",dests:dests(),events:{after:move}},animation:{enabled:true,duration:180},highlight:{lastMove:true,check:true},drawable:{enabled:false}});sync()}
+async function move(from,to){let m=S.chess.moves({square:from,verbose:true}).find(x=>x.to===to);if(!m){sync();return}let uci=from+to+(m.promotion||"q");S.ground.set({viewOnly:true});try{let d=await api("/games/"+S.gameId+"/move",{method:"POST",body:JSON.stringify({uci})});apply(d)}catch(e){toast(e.message);try{let d=await api("/games/"+S.gameId);S.chess.load(d.fen);S.pgn=d.pgn||""}catch{}sync()}}
+function apply(d){if(d.fen)S.chess.load(d.fen);S.pgn=d.pgn||S.pgn;S.lastMove=d.last_move||null;sync();if(d.status==="finished")finish(d)}
+function sync(){if(!S.ground)return;let turn=S.chess.turn()==="w"?"white":"black";S.ground.set({fen:S.chess.fen(),turnColor:turn,movable:{color:turn,dests:dests()},lastMove:S.lastMove?[S.lastMove.slice(0,2),S.lastMove.slice(2,4)]:undefined,check:S.chess.isCheck(),viewOnly:turn!==S.orientation});let h=S.chess.history(),out=[];for(let i=0;i<h.length;i+=2)out.push('<div class="move-pair"><span>'+(i/2+1)+'.</span><b>'+esc(h[i])+'</b><b>'+esc(h[i+1]||"")+'</b></div>');$("#moves").innerHTML=out.join("")||"Birinchi yurishni bajaring";$("#move-count").textContent=Math.ceil(h.length/2)+" yurish";$("#game-status").textContent=S.chess.isCheck()?"Shoh!":turn===S.orientation?"Sizning yurishingiz":"Raqib yurmoqda"}
+function connect(){S.ws&&S.ws.close();let u=new URL("/ws/"+S.gameId,API);u.protocol=u.protocol==="https:"?"wss:":"ws:";u.searchParams.set("init_data",initData);let w=new WebSocket(u);S.ws=w;w.onopen=()=>{if($("#connection"))$("#connection").textContent="Jonli aloqa"};w.onmessage=e=>{try{apply(JSON.parse(e.data))}catch{}};w.onclose=()=>{if(S.page==="game"){if($("#connection"))$("#connection").textContent="Aloqa uzildi · qayta ulanmoqda";setTimeout(()=>S.page==="game"&&connect(),2200)}}}
+async function resign(){if(!confirm("Partiyani tugatmoqchimisiz?"))return;try{finish(await api("/games/"+S.gameId+"/resign",{method:"POST"}))}catch(e){toast(e.message)}}
+function finish(d){S.ws&&S.ws.close();let win=d.result===(S.orientation==="white"?"1-0":"0-1");shell("Natija",'<section class="result-card"><div class="result-icon">'+(win?"♛":"♟")+'</div><span class="eyebrow">PARTIYA YAKUNLANDI</span><h1>'+(win?"G‘alaba!":"Partiya tugadi")+'</h1><p>'+esc(d.reason||"Yaxshi o‘yin bo‘ldi.")+'</p><button class="primary-btn full-btn" data-replay="1">Qayta o‘ynash →</button><button class="soft-btn full-btn" id="result-pgn">PGN nusxalash</button><button class="soft-btn full-btn" data-go="analysis">Tahlil</button></section>',true);$("[data-replay]").onclick=()=>{S.mode="bot";go("setup")};$("#result-pgn").onclick=copyPgn}
+async function copyPgn(){if(!S.pgn)return toast("PGN mavjud emas");try{await navigator.clipboard.writeText(S.pgn);toast("PGN nusxalandi")}catch(e){toast("Nusxalab bo‘lmadi")}}
+function profile(){shell("Profil",'<section class="profile-hero"><div class="profile-avatar">'+esc(user().slice(0,1).toUpperCase())+'</div><h1>'+esc(user())+'</h1><p>@'+esc(S.user.username||"chess_player")+'</p><div class="elo-large">♛ '+(S.user.rating||1200)+' <small>ELO</small></div></section><div class="stat-grid"><div><b>—</b><small>G‘alaba</small></div><div><b>—</b><small>Durang</small></div><div><b>—</b><small>Mag‘lubiyat</small></div></div><section class="panel empty-state"><span>♟</span><b>Partiyalar tarixi hali ulanmagan</b><small>O‘yinlarni boshlang va natijalaringizni kuzating.</small></section>')}
+async function leaderboard(){shell("Reyting",'<div class="setup-intro"><span class="eyebrow">CHESS UZ JAMOASI</span><h1>Eng kuchlilar</h1><p>Reyting bo‘yicha o‘yinchilar.</p></div><section class="panel"><div id="leaders"><div class="skeleton-row"></div><div class="skeleton-row"></div></div></section>');try{let rows=await api("/leaderboard");$("#leaders").innerHTML=rows.map((u,i)=>'<div class="leader-row"><span>'+(i<3?["🥇","🥈","🥉"][i]:i+1)+'</span><b>'+esc(u.username||"O‘yinchi")+'</b><strong>'+u.rating+'</strong></div>').join("")||"Hozircha reyting bo‘sh"}catch(e){$("#leaders").textContent=e.message}}
+function daily(){shell("Kunlik masala",'<section class="daily-hero"><span class="eyebrow">BUGUNGI TAKTIKA</span><div class="daily-symbol">✦</div><h1>Kunlik masala</h1><p>Har kuni yangi shaxmat vazifasi. Taktik fikrlashni charxlang.</p><div class="streak">🔥 <b>0 kun</b><small>Ketma-ket seriya</small></div></section><section class="panel empty-state"><span>♞</span><b>Masalalar tez orada</b><small>Kunlik masala backend API bilan hali ulanmagan.</small></section>')}
+function analysis(){shell("Tahlil",'<div class="setup-intro"><span class="eyebrow">PARTIYA TAHLILI</span><h1>Yurishlarni ko‘rib chiqing</h1><p>Partiya tugagach, yurishlarni ko‘rish va PGN eksport qilish mumkin.</p></div><section class="panel empty-state"><span>⌁</span><b>Stockfish tahlili hali ulanmagan</b><small>Baholash grafigi backend tahlil API qo‘shilgach ishlaydi.</small><button class="soft-btn" id="analysis-pgn">PGN nusxalash</button></section>');$("#analysis-pgn").onclick=copyPgn}
+function settings(){shell("Sozlamalar",'<div class="setup-intro"><span class="eyebrow">MOSLASHTIRISH</span><h1>Sozlamalar</h1><p>O‘yin ko‘rinishini moslang.</p></div><section class="settings-card"><div class="pref-row"><div><b>Mavzu</b><small>Tizim yoki qo‘lda</small></div><select id="theme"><option value="system">Tizim</option><option value="light">Yorug‘</option><option value="dark">Qorong‘i</option></select></div><div class="pref-row"><div><b>Doska rangi</b><small>Ko‘rinish</small></div><select id="board"><option value="brown">Klassik</option><option value="blue">Moviy</option><option value="green">Yashil</option></select></div><div class="pref-row"><div><b>Tovushlar</b><small>O‘yin tovushlari</small></div><input type="checkbox" id="sound" '+(S.sound?"checked":"")+'></div><div class="pref-row"><div><b>Til</b><small>Interfeys tili</small></div><select id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option></select></div><p class="footnote">Toshlar: Lichess Cburnett SVG (Chessground).</p></section>');$("#theme").value=S.theme;$("#board").value=S.board;$("#theme").onchange=e=>{S.theme=e.target.value;localStorage.setItem("theme",S.theme);theme()};$("#board").onchange=e=>{S.board=e.target.value;localStorage.setItem("board",S.board);document.documentElement.dataset.board=S.board};$("#sound").onchange=e=>{S.sound=e.target.checked;localStorage.setItem("sound",S.sound?"on":"off")};}
+function render(){theme();({home,setup,game,profile,leaderboard,daily,analysis,settings}[S.page]||home)()}
+async function boot(){theme();if(tg&&initData){try{S.user={...S.user,...(tg.initDataUnsafe&&tg.initDataUnsafe.user||{}),...await api("/auth",{method:"POST",body:JSON.stringify({init_data:initData})})}}catch(e){toast(e.message)}}else{S.user.first_name="Mehmon"}render();if(!tg||!initData)toast("Mini App’ni Telegram ichidan oching.")}
+window.addEventListener("online",()=>{S.online=true;toast("Internet aloqasi tiklandi")});window.addEventListener("offline",()=>{S.online=false;toast("Internet aloqasi uzildi")});tg&&tg.onEvent&&tg.onEvent("themeChanged",theme);tg&&tg.BackButton&&tg.BackButton.onClick(()=>go("home"));boot();
