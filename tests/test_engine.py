@@ -1,20 +1,24 @@
 import chess
 import pytest
-from app.engine import apply_move, outcome
+from app.engine import apply_move, board_from_fen, outcome, pgn_text
 
-def test_legal_move():
-    board = chess.Board()
+
+def test_legal_move_updates_fen_and_pgn():
+    board = board_from_fen(chess.STARTING_FEN)
     apply_move(board, "e2e4")
-    assert board.peek() == chess.Move.from_uci("e2e4")
+    assert board.piece_at(chess.E4) == chess.Piece(chess.PAWN, chess.WHITE)
+    assert board.turn == chess.BLACK
+    assert "1. e4" in pgn_text(board)
 
-def test_reject_illegal_move():
+
+def test_illegal_move_is_rejected():
     board = chess.Board()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Noqonuniy"):
         apply_move(board, "e2e5")
 
-def test_checkmate():
-    board = chess.Board()
-    for uci in ["f2f3","e7e5","g2g4","d8h4"]:
-        apply_move(board, uci)
+
+def test_checkmate_is_reported():
+    board = board_from_fen("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1")
     result = outcome(board)
-    assert result is not None and result.winner is False
+    assert result is not None
+    assert result.winner is True
