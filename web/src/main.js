@@ -31,7 +31,7 @@ async function createGame(){
  const b=$("#begin"); if(b){b.disabled=true;b.textContent="Qidirilmoqda…"}
  try{
   const d=await api("/games",{method:"POST",body:JSON.stringify({mode:S.mode,minutes:S.minutes||5,increment:S.increment,level:S.level})});
-  S.gameId=d.id||d.game_id; S.orientation=d.color||"white"; S.chess=new Chess(d.fen||undefined); S.pgn=d.pgn||""; S.lastMove=null; S.inviteUrl=d.invite_url||null; S.gameStatus=d.status||"active"; S.page="game"; game(); connect();
+  S.gameId=d.id||d.game_id; S.orientation=d.color||"white"; S.chess=new Chess(d.fen||undefined); S.pgn=d.pgn||""; S.lastMove=null; S.inviteUrl=d.invite_url||null; S.gameStatus=d.status||"active"; S.mode=d.mode||S.mode; S.whiteMs=d.white_ms; S.blackMs=d.black_ms; S.clockUpdatedAt=Date.now(); S.page="game"; game(); connect();
  }catch(e){toast(e.message);if(b){b.disabled=false;b.textContent="Boshlash →"}}
 }
 function player(name,side,me){return '<div class="player-card"><span class="player-piece">'+(side==="white"?"♙":"♟")+'</span><div><b>'+esc(name)+'</b><small>'+(me?"Siz":"Raqib")+'</small></div><strong id="'+side+'-clock">05:00</strong></div>'}
@@ -44,22 +44,24 @@ function game(){
   return;
  }
  shell("Partiya",'<div class="game-topline"><span class="live-dot"></span><small id="connection">Ulanmoqda…</small><button id="flip" class="text-btn">↻ Aylantirish</button></div><div class="board-wrap">'+player("Raqib",S.orientation==="white"?"black":"white",false)+'<div class="board-frame"><div id="board"></div></div>'+player(user(),S.orientation,true)+'</div><div class="game-toolbar"><button id="resign" class="danger-soft">⚑ Taslim</button><button id="draw" class="soft-btn">＝ Durang</button><button id="pgn" class="soft-btn">⇧ PGN</button></div><section class="moves-card"><div class="moves-head"><b>Yurishlar</b><small id="move-count">0 yurish</small></div><div id="moves" class="move-list">Birinchi yurishni bajaring</div></section><p id="game-status" class="game-hint">Oq donalar yuradi</p>',true,false);
- initBoard();$("#flip").onclick=()=>{S.orientation=S.orientation==="white"?"black":"white";S.ground.set({orientation:S.orientation})};$("#resign").onclick=resign;$("#draw").onclick=offerDraw;$("#pgn").onclick=copyPgn;
+ initBoard();clearInterval(S.clockTimer);S.clockTimer=setInterval(tickClocks,1000);tickClocks();$("#flip").onclick=()=>{S.orientation=S.orientation==="white"?"black":"white";S.ground.set({orientation:S.orientation})};$("#resign").onclick=resign;$("#draw").onclick=offerDraw;$("#pgn").onclick=copyPgn;
 }
 function dests(){let m=new Map();S.chess.moves({verbose:true}).forEach(x=>{if(!m.has(x.from))m.set(x.from,[]);m.get(x.from).push(x.to)});return m}
 function initBoard(){S.ground=Chessground($("#board"),{fen:S.chess.fen(),orientation:S.orientation,coordinates:true,movable:{free:false,color:S.chess.turn()==="w"?"white":"black",dests:dests(),events:{after:move}},animation:{enabled:true,duration:180},highlight:{lastMove:true,check:true},drawable:{enabled:false}});sync()}
 async function move(from,to){let m=S.chess.moves({square:from,verbose:true}).find(x=>x.to===to);if(!m){sync();return}let uci=from+to+(m.promotion||"q");S.ground.set({viewOnly:true});try{let d=await api("/games/"+S.gameId+"/move",{method:"POST",body:JSON.stringify({uci})});apply(d)}catch(e){toast(e.message);try{let d=await api("/games/"+S.gameId);S.chess.load(d.fen);S.pgn=d.pgn||""}catch{}sync()}}
 function apply(d){
- if(d.event==="joined"){api("/games/"+S.gameId).then(g=>{S.gameStatus=g.status;S.orientation=g.color||S.orientation;S.chess.load(g.fen);S.pgn=g.pgn||"";game();connect()}).catch(e=>toast(e.message));return}
+ if(d.event==="joined"){api("/games/"+S.gameId).then(g=>{S.gameStatus=g.status;S.mode=g.mode||S.mode;S.orientation=g.color||S.orientation;S.whiteMs=g.white_ms;S.blackMs=g.black_ms;S.clockUpdatedAt=Date.now();S.chess.load(g.fen);S.pgn=g.pgn||"";game();connect()}).catch(e=>toast(e.message));return}
  if(d.event==="draw_offer"){toast("Raqib durang taklif qildi.");return}
  const g=d.game||d;
  if(g.status)S.gameStatus=g.status;
+ if(typeof g.white_ms==="number")S.whiteMs=g.white_ms;if(typeof g.black_ms==="number")S.blackMs=g.black_ms;S.clockUpdatedAt=Date.now();
+ if(g.mode)S.mode=g.mode;
  if(g.fen)S.chess.load(g.fen);S.pgn=g.pgn||S.pgn;S.lastMove=d.last_move||null;
  if(S.gameStatus==="waiting"){if(S.page!=="game")game();return}
  if(S.page==="game"&&!$("#board"))game();
  sync();if(g.status==="finished")finish(g);
 }
-function sync(){if(!S.ground)return;let turn=S.chess.turn()==="w"?"white":"black";S.ground.set({fen:S.chess.fen(),turnColor:turn,movable:{color:turn,dests:dests()},lastMove:S.lastMove?[S.lastMove.slice(0,2),S.lastMove.slice(2,4)]:undefined,check:S.chess.isCheck(),viewOnly:turn!==S.orientation});let h=S.chess.history(),out=[];for(let i=0;i<h.length;i+=2)out.push('<div class="move-pair"><span>'+(i/2+1)+'.</span><b>'+esc(h[i])+'</b><b>'+esc(h[i+1]||"")+'</b></div>');$("#moves").innerHTML=out.join("")||"Birinchi yurishni bajaring";$("#move-count").textContent=Math.ceil(h.length/2)+" yurish";$("#game-status").textContent=S.chess.isCheck()?"Shoh!":turn===S.orientation?"Sizning yurishingiz":"Raqib yurmoqda"}
+function clockText(ms){ms=Math.max(0,Math.floor(ms||0));const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}\nfunction tickClocks(){if(!$("#white-clock")||!$("#black-clock"))return;const elapsed=S.gameStatus==="active"?Math.max(0,Date.now()-(S.clockUpdatedAt||Date.now())):0;const whiteTurn=S.chess.turn()==="w";$("#white-clock").textContent=clockText((S.whiteMs||0)-(whiteTurn?elapsed:0));$("#black-clock").textContent=clockText((S.blackMs||0)-(!whiteTurn?elapsed:0))}\nfunction sync(){if(!S.ground)return;let turn=S.chess.turn()==="w"?"white":"black";S.ground.set({fen:S.chess.fen(),turnColor:turn,movable:{color:turn,dests:dests()},lastMove:S.lastMove?[S.lastMove.slice(0,2),S.lastMove.slice(2,4)]:undefined,check:S.chess.isCheck(),viewOnly:turn!==S.orientation});let h=S.chess.history(),out=[];for(let i=0;i<h.length;i+=2)out.push('<div class="move-pair"><span>'+(i/2+1)+'.</span><b>'+esc(h[i])+'</b><b>'+esc(h[i+1]||"")+'</b></div>');$("#moves").innerHTML=out.join("")||"Birinchi yurishni bajaring";$("#move-count").textContent=Math.ceil(h.length/2)+" yurish";$("#game-status").textContent=S.chess.isCheck()?"Shoh!":turn===S.orientation?"Sizning yurishingiz":"Raqib yurmoqda";tickClocks()}
 function connect(){
  S.ws&&S.ws.close();let u=new URL("/ws/"+S.gameId,API);u.protocol=u.protocol==="https:"?"wss:":"ws:";u.searchParams.set("init_data",initData);let w=new WebSocket(u);S.ws=w;
  w.onopen=()=>{if($("#connection"))$("#connection").textContent="Jonli aloqa"};
@@ -69,7 +71,7 @@ function connect(){
 async function offerDraw(){try{const d=await api("/games/"+S.gameId+"/draw",{method:"POST"});toast(d.event==="finished"?"Durang qayd etildi":"Durang taklifi yuborildi")}catch(e){toast(e.message)}}
 
 async function resign(){if(!confirm("Partiyani tugatmoqchimisiz?"))return;try{finish(await api("/games/"+S.gameId+"/resign",{method:"POST"}))}catch(e){toast(e.message)}}
-function finish(d){S.page="result";S.ws&&S.ws.close();let win=d.result===(S.orientation==="white"?"1-0":"0-1");shell("Natija",'<section class="result-card"><div class="result-icon">'+(win?"♛":"♟")+'</div><span class="eyebrow">PARTIYA YAKUNLANDI</span><h1>'+(win?"G‘alaba!":"Partiya tugadi")+'</h1><p>'+esc(d.reason||"Yaxshi o‘yin bo‘ldi.")+'</p><button class="primary-btn full-btn" data-replay="1">Qayta o‘ynash →</button><button class="soft-btn full-btn" id="result-pgn">PGN nusxalash</button><button class="soft-btn full-btn" data-go="analysis">Tahlil</button></section>',true);$("[data-replay]").onclick=()=>{S.mode="bot";go("setup")};$("#result-pgn").onclick=copyPgn}
+function finish(d){S.page="result";clearInterval(S.clockTimer);S.ws&&S.ws.close();let win=d.result===(S.orientation==="white"?"1-0":"0-1");shell("Natija",'<section class="result-card"><div class="result-icon">'+(win?"♛":"♟")+'</div><span class="eyebrow">PARTIYA YAKUNLANDI</span><h1>'+(win?"G‘alaba!":"Partiya tugadi")+'</h1><p>'+esc(d.reason||"Yaxshi o‘yin bo‘ldi.")+'</p><button class="primary-btn full-btn" data-replay="1">Qayta o‘ynash →</button><button class="soft-btn full-btn" id="result-pgn">PGN nusxalash</button><button class="soft-btn full-btn" data-go="analysis">Tahlil</button></section>',true);$("[data-replay]").onclick=()=>{S.mode="bot";go("setup")};$("#result-pgn").onclick=copyPgn}
 async function copyPgn(){if(!S.pgn)return toast("PGN mavjud emas");try{await navigator.clipboard.writeText(S.pgn);toast("PGN nusxalandi")}catch(e){toast("Nusxalab bo‘lmadi")}}
 async function profile(){
  tg&&tg.MainButton&&tg.MainButton.hide();shell("Profil",'<section class="profile-hero"><div class="profile-avatar">'+esc(user().slice(0,1).toUpperCase())+'</div><h1>'+esc(user())+'</h1><p>@'+esc(S.user.username||"chess_player")+'</p><div class="elo-large">♛ '+(S.user.rating||1200)+' <small>ELO</small></div></section><div id="profile-stats" class="stat-grid"><div><b>…</b><small>G‘alaba</small></div><div><b>…</b><small>Durang</small></div><div><b>…</b><small>Mag‘lubiyat</small></div></div><section class="panel"><b>Oxirgi partiyalar</b><div id="history-list" class="empty-state">Yuklanmoqda…</div></section>');
@@ -92,7 +94,7 @@ async function boot(){
  if(tg&&initData){
   try{S.user={...S.user,...(tg.initDataUnsafe&&tg.initDataUnsafe.user||{}),...await api("/auth",{method:"POST",body:JSON.stringify({init_data:initData})})}}catch(e){toast(e.message)}
   const start=tg.initDataUnsafe&&tg.initDataUnsafe.start_param;
-  if(start&&start.startsWith("join_")){try{const joined=await api("/games/"+start.slice(5)+"/join",{method:"POST"});S.gameId=joined.id;S.gameStatus=joined.status;S.orientation=joined.color;S.chess=new Chess(joined.fen);S.pgn=joined.pgn||"";S.page="game";game();connect();return}catch(e){toast(e.message)}}
+  if(start&&start.startsWith("join_")){try{const joined=await api("/games/"+start.slice(5)+"/join",{method:"POST"});S.gameId=joined.id;S.gameStatus=joined.status;S.orientation=joined.color;S.chess=new Chess(joined.fen);S.pgn=joined.pgn||"";S.mode=joined.mode||S.mode;S.whiteMs=joined.white_ms;S.blackMs=joined.black_ms;S.clockUpdatedAt=Date.now();S.page="game";game();connect();return}catch(e){toast(e.message)}}
  }else{S.user.first_name="Mehmon"}
  render();if(!tg||!initData)toast("Mini App’ni Telegram ichidan oching.")
 }
